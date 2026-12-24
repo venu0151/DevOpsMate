@@ -1,1 +1,1 @@
-print("Welcome to DevOpsMate Developer 1!")
+print("welcome to DevOpsMate!")
