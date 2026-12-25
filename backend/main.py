@@ -1,3 +1,5 @@
+import json
+from backend.database import save_log, get_logs
 from google import genai
 import logging
 import os
@@ -68,8 +70,17 @@ Keep the explanation beginner-friendly.
         logger.error("Gemini API error: %s", e)
         gemini_analysis = "Gemini AI is temporarily unavailable. Please try again later."
     logger.info("Log analysis completed successfully")
+    save_log(
+    data.log,
+    json.dumps(result),
+    gemini_analysis
+)
     return {
     "received_log": data.log,
     "rule_based_analysis": result,
     "gemini_analysis": gemini_analysis
     }
+@app.get("/history")
+def history():
+    logs = get_logs()
+    return {"history": logs}
