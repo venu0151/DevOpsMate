@@ -22,8 +22,11 @@ def analyze(data: LogRequest):
     prompt = f"""
 You are DevOpsMate, a DevOps troubleshooting assistant.
 
-Analyze the following error log:
+Original error log:
 {data.log}
+
+Preprocessed analysis:
+{result}
 
 Explain:
 1. What the error means.
@@ -33,13 +36,19 @@ Explain:
 
 Keep the explanation beginner-friendly.
 """
-    gemini_response = client.models.generate_content(
-    model="gemini-3.8-flash",
-    contents=prompt
+    try:
+
+        gemini_response = client.models.generate_content(
+        model="gemini-3.8-flash",
+        contents=prompt
 )
+        gemini_analysis=gemini_response.text
+    except Exception as e:
+        print("Gemini API error:",e)
+        gemini_analysis = "Gemini AI is temporarily unavailable. Please try again later."
 
     return {
     "received_log": data.log,
     "rule_based_analysis": result,
-    "gemini_analysis": gemini_response.text
-}
+    "gemini_analysis": gemini_analysis
+    }
