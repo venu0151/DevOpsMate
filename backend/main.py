@@ -1,13 +1,28 @@
 from google import genai
+import logging
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from backend.log_analyzer import analyze_log
 load_dotenv()
 api_key=os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key)
 app = FastAPI()
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Something went wrong. Please try again later."}
+    )
 class LogRequest(BaseModel):
     log:str
 @app.get("/")
@@ -18,6 +33,12 @@ def health():
     return {"status": "Backend is running"}
 @app.post("/analyze")
 def analyze(data: LogRequest):
+    logger.info("Received a log analysis request")
+    if not data.log.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Log cannot be empty"
+    )
     result = analyze_log(data.log)
     prompt = f"""
 You are DevOpsMate, a DevOps troubleshooting assistant.
@@ -44,9 +65,9 @@ Keep the explanation beginner-friendly.
 )
         gemini_analysis=gemini_response.text
     except Exception as e:
-        print("Gemini API error:",e)
+        logger.error("Gemini API error: %s", e)
         gemini_analysis = "Gemini AI is temporarily unavailable. Please try again later."
-
+    logger.info("Log analysis completed successfully")
     return {
     "received_log": data.log,
     "rule_based_analysis": result,
