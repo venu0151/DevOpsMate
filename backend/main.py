@@ -1,10 +1,10 @@
 import json
-from backend.database import save_log, get_logs
+from backend.database import save_log, get_logs, get_total_logs
 from google import genai
 import logging
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -70,17 +70,37 @@ Keep the explanation beginner-friendly.
         logger.error("Gemini API error: %s", e)
         gemini_analysis = "Gemini AI is temporarily unavailable. Please try again later."
     logger.info("Log analysis completed successfully")
-    save_log(
-    data.log,
-    json.dumps(result),
-    gemini_analysis
-)
+    try:
+        save_log(
+            data.log,
+            json.dumps(result),
+            gemini_analysis
+        )
+        logger.info("Log saved successfully")
+
+    except Exception as e:
+        logger.error("Database error: %s", e)
+
     return {
-    "received_log": data.log,
-    "rule_based_analysis": result,
-    "gemini_analysis": gemini_analysis
+        "received_log": data.log,
+        "rule_based_analysis": result,
+        "gemini_analysis": gemini_analysis
     }
 @app.get("/history")
-def history():
-    logs = get_logs()
-    return {"history": logs}
+def history(
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100)
+):
+    offset = (page - 1) * limit
+
+    logs = get_logs(limit, offset)
+    total_logs = get_total_logs()
+    total_pages = (total_logs + limit - 1) // limit
+
+    return {
+    "page": page,
+    "limit": limit,
+    "total_logs": total_logs,
+    "total_pages": total_pages,
+    "history": logs
+}
